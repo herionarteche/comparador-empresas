@@ -1,26 +1,48 @@
+import pandas as pd
 import streamlit as st
 
-st.title("Analizador de empresas")
+st.set_page_config(page_title="Comparador de empresas", layout="wide")
+st.title("Comparador de empresas")
+st.caption("Los datos iniciales son ficticios.")
 
-nombre = st.text_input("Nombre de la empresa", "Empresa de ejemplo")
 
-st.header("Datos")
-ingresos = st.number_input("Ingresos (€)", min_value=1.0, value=1000000.0)
-beneficio_op = st.number_input("Beneficio operativo (€)", value=180000.0)
-beneficio = st.number_input("Beneficio neto (€)", value=120000.0)
-patrimonio = st.number_input("Patrimonio neto (€)", min_value=1.0, value=600000.0)
-deuda = st.number_input("Deuda financiera (€)", min_value=0.0, value=300000.0)
+def pedir_datos(letra, ejemplo):
+    st.header(f"Empresa {letra}")
+    nombre = st.text_input("Nombre", f"Empresa {letra}", key=f"nombre_{letra}")
+    return {
+        "nombre": nombre or f"Empresa {letra}",
+        "ingresos": st.number_input("Ingresos (€)", min_value=1.0, value=ejemplo[0], key=f"ingresos_{letra}"),
+        "operativo": st.number_input("Beneficio operativo (€)", value=ejemplo[1], key=f"operativo_{letra}"),
+        "neto": st.number_input("Beneficio neto (€)", value=ejemplo[2], key=f"neto_{letra}"),
+        "patrimonio": st.number_input("Patrimonio neto (€)", min_value=1.0, value=ejemplo[3], key=f"patrimonio_{letra}"),
+        "deuda": st.number_input("Deuda financiera (€)", min_value=0.0, value=ejemplo[4], key=f"deuda_{letra}"),
+    }
 
-margen_op = beneficio_op / ingresos * 100
-margen_neto = beneficio / ingresos * 100
-roe = beneficio / patrimonio * 100
-deuda_patrimonio = deuda / patrimonio
 
-st.header(f"Resultados de {nombre}")
-col1, col2 = st.columns(2)
-col1.metric("Margen operativo", f"{margen_op:.1f} %")
-col2.metric("Margen neto", f"{margen_neto:.1f} %")
-col1.metric("ROE", f"{roe:.1f} %")
-col2.metric("Deuda / Patrimonio", f"{deuda_patrimonio:.2f}")
+def calcular(e):
+    return {
+        "Margen operativo (%)": e["operativo"] / e["ingresos"] * 100,
+        "Margen neto (%)": e["neto"] / e["ingresos"] * 100,
+        "ROE (%)": e["neto"] / e["patrimonio"] * 100,
+        "Deuda / Patrimonio": e["deuda"] / e["patrimonio"],
+    }
 
-st.write(f"De cada 100 € de ingresos, el beneficio neto es de {margen_neto:.1f} €.")
+
+col_a, col_b = st.columns(2)
+with col_a:
+    a = pedir_datos("A", [1000000.0, 180000.0, 120000.0, 600000.0, 300000.0])
+with col_b:
+    b = pedir_datos("B", [2500000.0, 300000.0, 200000.0, 800000.0, 900000.0])
+
+nombre_a = a["nombre"]
+nombre_b = b["nombre"]
+if nombre_a == nombre_b:
+    nombre_b = f"{nombre_b} (2)"
+
+tabla = pd.DataFrame({nombre_a: calcular(a), nombre_b: calcular(b)})
+
+st.header("Comparación")
+st.table(tabla.style.format("{:.2f}"))
+
+st.subheader("Rentabilidad (%)")
+st.bar_chart(tabla.drop("Deuda / Patrimonio"), stack=False)
